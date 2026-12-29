@@ -1,6 +1,7 @@
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, props, window, shared, setShared, updates, layout, nextCommand, openOverlay, closeOverlay, focused, settings } from "herdr";
+import { theme, run, props, window, updates, layout, nextCommand, openOverlay, closeOverlay, focused, settings } from "herdr";
+import { sidebarMode, toggleSidebar } from "./sidebar.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -16,8 +17,6 @@ function find(node, id) {
 // (the header's "Herdr", the Inbox's state words); Compact (RAIL..COMPACT) one line a row, no times, branch
 // lines or header icons; Rail (< RAIL) icons, disks and counts only.
 const RAIL = 90, COMPACT = 200, FULL = 240; // RAIL: only the collapsed widths (76 on macOS, 44 elsewhere)
-// The rail goes by the width, not a flag: dragging the sidebar's edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < RAIL; // the toggle's decision: the saved size
 // The width as drawn now: the block's measured size, which follows a drag of the sidebar's edge frame by frame
 // (layout()'s px is the saved size and catches up only later); before the first measure, the layout's.
 // Every block in the sidebar is as wide as the sidebar. `measure(el)` goes on the mod's root.
@@ -31,15 +30,6 @@ function measure(view, el) {
   });
 }
 
-
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
-}
 
 export default class WorkspaceChrome extends View {
   // `nacre-chrome.switch` (keys.json): flips the sidebar's bottom between the Inbox and the Agents list.
@@ -77,6 +67,9 @@ export default class WorkspaceChrome extends View {
         .child(item("menu-machine", "plus", "Add machine", () => run("mod.open", { name: "machine-add" })));
     }
     if (props()?.footer) {
+      // Ready to restart into, or (when updates aren't automatic) waiting to be downloaded.
+      const { app, mode } = updates();
+      const news = Boolean(app.ready || (app.available && !(mode === "auto" && app.downloading)));
       // Icons only, side by side; the label is the tooltip.
       const icon = (id, name, label, dim, action) => h_flex().id(id).relative().size(28).flex_none().items_center().justify_center().rounded(7)
         .tooltip(label).text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
@@ -85,10 +78,10 @@ export default class WorkspaceChrome extends View {
       if (collapsed) return measure(this, h_flex().id("footer-root")).size_full().bg(t.chrome).border_t(1).border_color(t.border).items_center().justify_center()
         .child(icon("settings-menu", "settings", "Settings and machines", false,
           () => openOverlay({ mod: "nacre-chrome", kind: "popup", width: 180, height: 64, props: { footerMenu: true } }))
-          .when(Boolean(updates().app.ready), el => el.child(ready)));
+          .when(news, el => el.child(ready)));
       return measure(this, h_flex().id("footer-root")).size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).gap(4).items_center()
         .child(icon("settings", "settings", "Settings", false, () => run("app.settings"))
-          .when(Boolean(updates().app.ready), el => el.child(ready)))
+          .when(news, el => el.child(ready)))
         .child(icon("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
     }
     // As Herdr T3's sidebar header: no search, and Hide sidebar (cmd-b brings it back). The
@@ -101,11 +94,12 @@ export default class WorkspaceChrome extends View {
     const BTN = 28, LOGO = 20 + 8; // the logo and its gap
     const search = !collapsed && room >= 2 * BTN;
     const logo = collapsed ? !lights : room >= LOGO + (search ? 2 : 1) * BTN;
-    return measure(this, h_flex().id("header-root")).size_full().bg(t.chrome).pl(left).pr(8).gap(0).items_center().text_size(14)
+    // pt(11): this row's middle meets the tab labels', one line across the top.
+    return measure(this, h_flex().id("header-root")).size_full().pt(11).bg(t.chrome).pl(left).pr(8).gap(0).items_center().text_size(14)
       .child(h_flex().flex_1().min_w(0).gap(8).items_center()
         .when(logo, el => el.child(image("frame/welcome/herdr.png").size(20).flex_none().rounded(5)))
         .when(logo && W >= FULL, el => el.child(div().truncate().font_medium().text_color(t.foreground).child("Herdr"))))
       .when(search, el => el.child(this.button("search", svg("mods/nacre-chrome/search-t3.svg").size(16), () => run("mod.open", { name: "picker" })).tooltip("Search")))
-      .when(!collapsed, el => el.child(this.button("sidebar-toggle", svg("mods/nacre-chrome/panel-left.svg").size(16), () => run("layout.toggle", { id: "sidebar" })).tooltip("Hide sidebar")));
+      .when(!collapsed, el => el.child(this.button("sidebar-toggle", svg("mods/nacre-chrome/panel-left.svg").size(16), toggleSidebar).tooltip(sidebarMode() === "hide" ? "Hide sidebar" : "Fold sidebar")));
   }
 }

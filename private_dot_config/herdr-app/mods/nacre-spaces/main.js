@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, readTextFile, appHome, checking, settings } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, readTextFile, appHome, checking, settings, layoutOptions } from "herdr";
 
 // mise's TTY_TAB_LABEL / TTY_TAB_COLOR where the space's first terminal is (see place()):
 // an unnamed space shows the label as its name, and the color as a disk instead of its letter tile.
@@ -36,9 +36,14 @@ function lowContrast(color, bg) {
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 3;
 }
 
-// The avatar's label: the space's place, 1-9 (what ctrl-1..9 select), then its name's first letter.
+// The whole leading emoji of a name, skin tones and flags included (Herdr's own rule).
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+
+// The avatar's label: the space's place, 1-9 (what ctrl-1..9 select), then its name's first letter or emoji;
+// with the layout's Space marks option on Letter, always the letter.
 function badge(i, name) {
-  return i < 9 ? String(i + 1) : [...name][0]?.toUpperCase() ?? "?";
+  if (i < 9 && layoutOptions().space_marks !== "letter") return String(i + 1);
+  return EMOJI.exec(name)?.[0] ?? [...name][0]?.toUpperCase() ?? "?";
 }
 
 // The avatar letter: dark on light fills (yellow, pale cyan, white), white on the rest.
@@ -104,6 +109,13 @@ const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
+// A repo's name from its git folder: the folder holding .git, a bare repo's own
+// name, or the folder holding a hidden bare repo (<project>/.bare).
+const repoName = (common) => {
+  if (common.endsWith("/.git")) return base(common.slice(0, -5));
+  const own = base(common);
+  return own === ".bare" ? base(common.slice(0, -own.length - 1)) : own.replace(/\.git$/, "");
+};
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
@@ -165,10 +177,11 @@ export default class Spaces extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    if (checking()) return;
     this.refreshMachines(cx);
-    cx.timer.every(15000, cx => this.refreshMachines(cx));
+    cx.timer.every(15000, cx => { if (window()?.visible) this.refreshMachines(cx); });
     // Refresh only when the refs could have changed (see `due`).
-    cx.timer.every(250, (cx) => this.checkNew(cx));
+    cx.timer.every(250, (cx) => { if (window()?.visible) this.checkNew(cx); });
   }
 
   checkNew(cx) {
@@ -216,7 +229,7 @@ export default class Spaces extends View {
       if (ready && this.ready[m.name] === false) for (const k of keys) if (JSON.parse(k)[0] === m.name) due.add(k);
       this.ready[m.name] = ready;
     }
-    if (window().active) {
+    if (window()?.active) {
       for (const k of keys) {
         const asks = this.git[k] || this.unsure.has(k);
         if (asks && !this.folded.has(JSON.parse(k)[0]) && now - (this.checked[k] ?? 0) > FALLBACK) due.add(k);
@@ -233,7 +246,21 @@ export default class Spaces extends View {
 
   refreshMachines(cx) {
     cx.spawn(async cx => {
-      try { const r = await hc(["machine", "ls", "--json"]); if (r.code === 0) this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary); } catch {}
+      try {
+        const r = await hc(["machine", "ls", "--json"]);
+        if (r.code === 0) {
+          this.machines = (JSON.parse(r.stdout).machines ?? []).filter((m) => !m.temporary);
+          this.machinesLoaded = true;
+          // Paired again elsewhere meanwhile: nothing left to repair.
+          let repaired = false;
+          for (const m of this.machines) {
+            if (m.state !== "connected" || !this.reconnecting[m.name] || this.reconnecting[m.name].busy) continue;
+            delete this.reconnecting[m.name];
+            repaired = true;
+          }
+          if (repaired) localStorage.setItem("machines.reconnecting", JSON.stringify(this.reconnecting));
+        }
+      } catch {}
       cx.notify();
     });
   }
@@ -384,7 +411,7 @@ export default class Spaces extends View {
         exec("git", ["symbolic-ref", "-q", "HEAD"], { cwd, on }),
         exec("git", ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], { cwd, on }),
       );
-      const name = repo.endsWith("/.git") ? base(repo.slice(0, -5)) : base(repo).replace(/\.git$/, "");
+      const name = repoName(repo);
       const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
       const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git`, top };
       this.git[key] = info;
@@ -430,7 +457,7 @@ export default class Spaces extends View {
 
   // Spaces in order, each worktree space moved under its main checkout's.
   ordered() {
-    const sp = spaces(), ps = panes();
+    const sp = spaces(), ps = this.ps = panes(); // read once a render: each read copies every pane
     const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     const list = sp.map((w, i) => ({ w: withMise(w, this.mise[where(w, ps)]), i, g: this.git[where(w, ps)] ?? null }));
@@ -593,7 +620,7 @@ export default class Spaces extends View {
   row({ w, i, g, tree }, t) {
     const on = w.active;
     const W = liveWidth(this), detail = W >= DETAIL;
-    const cwd = place(w, panes()) ?? "";
+    const cwd = place(w, this.ps) ?? "";
     const normalized = (path) => path.replace(/\\/g, "/").replace(/\/+$/, "");
     const dir = g?.top && normalized(cwd) === normalized(g.top) ? "" : base(cwd);
     const fromIndex = this.pressed === null ? -1 : spaces().findIndex(s => s.id === this.pressed);
@@ -618,9 +645,10 @@ export default class Spaces extends View {
         this.over = w.id;
       })
       .on_mouse_move((_e, cx) => {
+        if (this.pressed === null) return;
         const source = spaces().find(s => s.id === this.pressed);
         const over = source && (source.machine ?? null) === (w.machine ?? null) ? w.id : null;
-        if (this.pressed !== null && this.over !== over) {
+        if (this.over !== over) {
           this.over = over;
           cx.notify();
         }
@@ -693,6 +721,7 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
+      .on_mouse_down("right", () => this.menu(w))
       .child(h_flex().size(r).flex_none().rounded(r / 2).items_center().justify_center()
         .border(2).border_color(loud ? tone(t, w.status) : "#00000000")
         .child(h_flex().size(d).flex_none().rounded(d / 2).bg(color).items_center().justify_center()
@@ -706,8 +735,13 @@ export default class Spaces extends View {
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
-    const kept = Object.fromEntries(Object.entries(shared("space.colors") ?? {}).filter(([id]) => ids.has(id)));
-    let changed = Object.keys(kept).length !== Object.keys(shared("space.colors") ?? {}).length;
+    // Forget a gone space's color only when every machine's spaces are known: an absent one can be on a
+    // machine that is away or still loading.
+    const ms = machines(), stored = shared("space.colors") ?? {};
+    const settled = sp.length > 0 && this.machinesLoaded && ms.length > 0 && ms.every(m => m.layout === "ready")
+      && this.machines.every(m => m.state === "connected" && ms.some(k => k.name === m.name));
+    const kept = Object.fromEntries(Object.entries(stored).filter(([id]) => !settled || ids.has(id)));
+    let changed = Object.keys(kept).length !== Object.keys(stored).length;
     for (const p of sp) {
       if (kept[p.id] || p.name === "~") continue;
       const uses = c => Object.values(kept).filter(v => v === c).length;
@@ -723,7 +757,14 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    return measure(this, v_flex().id("spaces-root")).size_full().min_h(0).bg(t.chrome).text_size(14)
+    return measure(this, v_flex().id("spaces-root"))
+      // A drag let go outside the list ends here.
+      .on_window_mouse_move((e, cx) => {
+        if (e.pressed_button === "left" || this.pressed === null) return;
+        this.pressed = this.over = null;
+        cx.notify();
+      })
+      .size_full().min_h(0).bg(t.chrome).text_size(14)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(12).font_medium().text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))

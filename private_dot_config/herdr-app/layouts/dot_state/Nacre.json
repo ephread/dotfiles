@@ -2,7 +2,7 @@
   "nodes": {
     "agents-stack": {
       "size": {
-        "weight": 0.96923107
+        "weight": 0.9253187
       }
     },
     "panel-body": {
@@ -10,20 +10,222 @@
     },
     "sidebar": {
       "size": {
-        "px": 306.0
+        "px": 317.0
       }
     },
     "spaces": {
       "size": {
-        "weight": 0.92974025
+        "weight": 0.9736526
       }
     }
   },
   "file": {
     "id": "root",
     "cloned_from": {
-      "name": "my-main",
-      "version": "0.1.16"
+      "name": "main",
+      "version": "0.1.21"
+    },
+    "options": {
+      "pane_gaps": {
+        "kind": "choice",
+        "label": "Pane gaps",
+        "description": "Space between split panes.",
+        "default": "off",
+        "choices": [
+          {
+            "value": "off",
+            "label": "Off"
+          },
+          {
+            "value": "4",
+            "label": "4"
+          },
+          {
+            "value": "8",
+            "label": "8"
+          },
+          {
+            "value": "12",
+            "label": "12"
+          }
+        ],
+        "set": {
+          "4": {
+            "sheet": {
+              "background": "chrome",
+              "corners": null,
+              "gap": 4,
+              "divider": null
+            },
+            "main": {
+              "background": "chrome",
+              "content": {
+                "pane": {
+                  "gap": 4,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "corners": {
+                    "radii": [
+                      11,
+                      11,
+                      11,
+                      11
+                    ],
+                    "outside": "chrome"
+                  }
+                }
+              }
+            },
+            "panel": {
+              "background": "background",
+              "corners": {
+                "radii": [
+                  11,
+                  11,
+                  11,
+                  11
+                ],
+                "outside": "chrome"
+              },
+              "padding": 0
+            }
+          },
+          "8": {
+            "sheet": {
+              "background": "chrome",
+              "corners": null,
+              "gap": 8,
+              "divider": null
+            },
+            "main": {
+              "background": "chrome",
+              "content": {
+                "pane": {
+                  "gap": 8,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "corners": {
+                    "radii": [
+                      11,
+                      11,
+                      11,
+                      11
+                    ],
+                    "outside": "chrome"
+                  }
+                }
+              }
+            },
+            "panel": {
+              "background": "background",
+              "corners": {
+                "radii": [
+                  11,
+                  11,
+                  11,
+                  11
+                ],
+                "outside": "chrome"
+              },
+              "padding": 0
+            }
+          },
+          "12": {
+            "sheet": {
+              "background": "chrome",
+              "corners": null,
+              "gap": 12,
+              "divider": null
+            },
+            "main": {
+              "background": "chrome",
+              "content": {
+                "pane": {
+                  "gap": 12,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "corners": {
+                    "radii": [
+                      11,
+                      11,
+                      11,
+                      11
+                    ],
+                    "outside": "chrome"
+                  }
+                }
+              }
+            },
+            "panel": {
+              "background": "background",
+              "corners": {
+                "radii": [
+                  11,
+                  11,
+                  11,
+                  11
+                ],
+                "outside": "chrome"
+              },
+              "padding": 0
+            }
+          }
+        }
+      },
+      "sidebar_button": {
+        "kind": "choice",
+        "label": "Sidebar button",
+        "description": "What clicking the sidebar button does.",
+        "default": "hide",
+        "choices": [
+          {
+            "value": "rail",
+            "label": "Fold to rail"
+          },
+          {
+            "value": "hide",
+            "label": "Hide"
+          }
+        ]
+      },
+      "space_marks": {
+        "kind": "choice",
+        "label": "Space marks",
+        "description": "What a space's colored disk says.",
+        "default": "number",
+        "choices": [
+          {
+            "value": "number",
+            "label": "Number"
+          },
+          {
+            "value": "letter",
+            "label": "Letter"
+          }
+        ]
+      },
+      "helpers": {
+        "kind": "choice",
+        "label": "Helpers",
+        "description": "How an agent's helpers start in the agents list. Your own folds are kept.",
+        "default": "show",
+        "choices": [
+          {
+            "value": "show",
+            "label": "Show"
+          },
+          {
+            "value": "folded",
+            "label": "Folded"
+          }
+        ]
+      }
     },
     "type": "row",
     "children": [
@@ -96,7 +298,9 @@
             ],
             "divider": {
               "width": 1.0,
-              "color": "border"
+              "color": "border",
+              "hover": "accent",
+              "active": "accent"
             }
           },
           {
@@ -109,7 +313,7 @@
               }
             },
             "size": {
-              "px": 41.0
+              "px": 32.0
             }
           }
         ],
@@ -132,7 +336,7 @@
               "mod": "nacre-tabs"
             },
             "size": {
-              "px": 42.0
+              "px": 46.0
             },
             "window_drag": true
           },
@@ -141,95 +345,135 @@
             "type": "row",
             "children": [
               {
-                "id": "main",
-                "type": "block",
-                "content": {
-                  "tab": "active",
-                  "pane": {
-                    "header": {
-                      "content": {
-                        "mod": "nacre-pane"
-                      },
-                      "reveal": "always",
-                      "height": 28.0,
-                      "position": "top"
+                "id": "sheet-left-margin",
+                "type": "row",
+                "children": [],
+                "size": {
+                  "px": 8.0
+                },
+                "hidden": true
+              },
+              {
+                "id": "sheet",
+                "type": "row",
+                "children": [
+                  {
+                    "id": "main",
+                    "type": "block",
+                    "content": {
+                      "tab": "active",
+                      "pane": {
+                        "header": {
+                          "content": {
+                            "mod": "nacre-pane"
+                          },
+                          "height": 32.0,
+                          "program_background": true
+                        },
+                        "background": "background",
+                        "border": {
+                          "width": 1.0,
+                          "color": "background"
+                        },
+                        "focus": {
+                          "width": 1.0,
+                          "color": "accent"
+                        },
+                        "focus_lone": false,
+                        "veil": 0.15000000596046448,
+                        "gap": 1.0,
+                        "lone": true
+                      }
                     },
-                    "background": "background",
-                    "border": {
-                      "width": 1.0,
-                      "color": "border"
+                    "background": "border"
+                  },
+                  {
+                    "id": "panel",
+                    "type": "column",
+                    "children": [
+                      {
+                        "id": "panel-body",
+                        "type": "stack",
+                        "children": [
+                          {
+                            "id": "files",
+                            "type": "block",
+                            "content": {
+                              "mod": "files",
+                              "props": {
+                                "bare": true
+                              }
+                            }
+                          },
+                          {
+                            "id": "changes",
+                            "type": "block",
+                            "content": {
+                              "mod": "changes",
+                              "props": {
+                                "bare": true
+                              }
+                            }
+                          }
+                        ],
+                        "active": "files"
+                      }
+                    ],
+                    "size": {
+                      "px": 368.0
                     },
-                    "focus": {
-                      "width": 1.0,
-                      "color": "accent"
-                    },
-                    "radius": 10.0,
-                    "gap": 8.0,
-                    "lone": true
+                    "min": 280.0,
+                    "max": 900.0,
+                    "hidden": true,
+                    "padding": [
+                      1.0,
+                      0.0
+                    ]
                   }
+                ],
+                "background": "background",
+                "corners": {
+                  "radii": [
+                    11.0,
+                    11.0,
+                    11.0,
+                    11.0
+                  ],
+                  "outside": "chrome"
+                },
+                "divider": {
+                  "width": 1.0,
+                  "color": "border"
                 }
               },
               {
-                "id": "panel",
-                "type": "column",
-                "children": [
-                  {
-                    "id": "panel-body",
-                    "type": "stack",
-                    "children": [
-                      {
-                        "id": "files",
-                        "type": "block",
-                        "content": {
-                          "mod": "files"
-                        }
-                      },
-                      {
-                        "id": "changes",
-                        "type": "block",
-                        "content": {
-                          "mod": "changes"
-                        }
-                      }
-                    ],
-                    "active": "files"
-                  }
-                ],
+                "id": "sheet-right-margin",
+                "type": "row",
+                "children": [],
                 "size": {
-                  "px": 368.0
-                },
-                "min": 280.0,
-                "max": 900.0,
-                "hidden": true
+                  "px": 8.0
+                }
               }
             ],
-            "padding": 8.0,
-            "gap": 8.0
+            "resizable": false
           },
           {
-            "id": "status",
-            "type": "block",
-            "content": {
-              "mod": "workspace-status"
-            },
+            "id": "work-bottom",
+            "type": "row",
+            "children": [],
             "size": {
-              "px": 28.0
+              "px": 8.0
             }
           }
         ],
         "resizable": false
       }
     ],
-    "background": "canvas",
+    "background": "chrome",
     "terminal_padding": [
       14.0,
       12.0
     ],
-    "terminal_opacity": 0.0,
-    "divider": {
-      "width": 1.0,
-      "color": "border"
-    },
     "titlebar": "none",
     "traffic_lights": [
       12.0,
